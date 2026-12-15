@@ -216,6 +216,14 @@ uv run pytest                                 # the tests
 uv lock --check && uv run ruff check . && uv run ruff format --check . && uv run mypy   # lint
 ```
 
+Once a day and after every run of the release workflow, `freshness.yml`
+asks the organisation's freshness workflow what is newer than `uv.lock`: the
+packages, the actions and the images, in one issue that stays open while
+there is something to report. Its `newest` job runs the test suite on the
+newest versions `pyproject.toml` allows, so a version that breaks the tests
+shows in the same issue. The repository is not a package and reaches no user
+through an index, so the index job stays off.
+
 Mypy covers `.github/scripts/skills.py` and the scripts of the skills. The
 newest Python version also measures the coverage of both, with a floor of 80
 percent. The tests check:
@@ -265,7 +273,7 @@ agent-skills/
     marketplace.json  # generated, for Claude Code: one plugin per skill, bundle and MCP server
   .github/
     scripts/skills.py # checks the skills, packs the ZIPs, writes both JSON files
-    workflows/        # CI on every push, CodeQL every week, the release assets
+    workflows/        # CI on every push, CodeQL every week, the release assets, freshness once a day
     dependabot.yml    # weekly proposals for uv.lock and the actions
   tests/              # the checks above, run with uv run pytest
   skills/

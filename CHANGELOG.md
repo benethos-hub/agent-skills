@@ -9,6 +9,16 @@ The newest version below is the one the next release must carry. Every
 
 ## [Unreleased]
 
+### Added
+
+- `freshness.yml` runs once a day and after every run of the release
+  workflow. It calls the organisation's freshness workflow, which reports in
+  one issue what is newer than `uv.lock`: the packages, the actions and the
+  images. Its `newest` job runs the test suite on the newest versions
+  `pyproject.toml` allows, so a version that breaks the tests shows in the
+  same issue. As in the repositories of the organisation, nothing here is a
+  required check and nothing runs for a pull request.
+
 ## [0.3.3] - 2026-11-24
 
 A clear last line in the compaction report, and CodeQL with the quality
