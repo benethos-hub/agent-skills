@@ -1,0 +1,98 @@
+name: Freshness
+
+# Two questions about the versions, answered once a day and after every run
+# of Release, in one run and one issue, through the organisation's reusable
+# freshness workflow (docs/freshness.md in benethos-hub/.github). Nothing
+# here commits, the upgraded lockfile stays in the runner.
+#
+#   "Pinned versions have newer releases", the organisation's report: every
+#   package uv.lock pins that has a newer release, within the ranges
+#   pyproject.toml allows and beyond them, the build backend, known
+#   vulnerabilities with the same waivers as the CI, every image of the
+#   workflows and the action files with a digit in its tag, every action
+#   pinned to a commit, and under Checks one sentence per job below on what
+#   passed. Dependabot proposes the direct dependencies and the actions. The
+#   issue adds the packages beneath them, the versions beyond a range and
+#   the one place to see all of it. This repository is not a package and
+#   reaches no user through an index, so the index job stays off.
+#
+#   The second question lives in the same issue. What this repository
+#   delivers, the ZIPs of the skills, are built from the checkout, so a
+#   version that breaks the build or the pack breaks the delivery. The job
+#   newest asks that through the organisation's ready-made job of the
+#   repository: it upgrades the lockfile inside the runner, runs the test
+#   suite on the newest versions pyproject.toml allows and on the locked
+#   ones, and leaves the result under Checks. A failure on the locked
+#   versions says nothing about the newest ones, and the issue is left as
+#   it was.
+#
+# The issue is public: names, versions and the result of a job go in, no
+# log. The cron, the concurrency group and the permission to write issues
+# belong here, the measuring belongs to the organisation. The workflow and
+# the action are followed at main, unpinned, as in ci.yml. Nothing here is
+# a required check, nothing runs for a pull request.
+#
+# The run after Release watches the release event only, and only from this
+# repository, so a workflow_run that came of another repository or of a
+# manual dispatch of the release workflow does not start a run here.
+
+on:
+  schedule:
+    - cron: "30 4 * * *"
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: freshness
+
+jobs:
+  # The suite is offline, so it runs as it is. The test tools live in the
+  # dev dependency group, which the action syncs.
+  newest:
+    name: Newest versions allowed
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.head_repository.full_name == github.repository
+      && github.event.workflow_run.event == 'release')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Test the newest versions allowed
+        uses: benethos-hub/.github/actions/python/freshness-newest@main
+        with:
+          findings: ${{ runner.temp }}/freshness/newest
+          groups: dev
+
+      - name: Leave the result for the report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: freshness-newest
+          path: ${{ runner.temp }}/freshness/newest
+          retention-days: 7
+
+  # Runs whatever happened before: a job that died before its upload is a
+  # line in the pins report, not a silent gap, since extra-jobs names it.
+  freshness:
+    name: Freshness report
+    needs: newest
+    if: >-
+      !cancelled() && (
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.head_repository.full_name == github.repository
+      && github.event.workflow_run.event == 'release'))
+    uses: benethos-hub/.github/.github/workflows/freshness.yml@main
+    permissions:
+      contents: read
+      issues: write
+    with:
+      issue-title: Pinned versions have newer releases
+      extra-jobs: newest
